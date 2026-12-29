@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>EF Core 資料存取全覽</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef3f8; --card:#ffffff; --ink:#12233a; --muted:#52657c; --line:#d5e0ec;
+  --teal:#0e7c86; --teal-soft:#e0f2f3; --amber:#b45309; --amber-soft:#fdf0dd;
+  --navy:#0b1d33; --navy2:#10294a; --code-bg:#0d2138; --code-ink:#d7e9f7;
+  --good:#15803d; --bad:#b91c1c; --chip:#e8eff7;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0a1420; --card:#101f31; --ink:#e6eef7; --muted:#9db2c7; --line:#22374f;
+    --teal:#2dd4bf; --teal-soft:#12333a; --amber:#fbbf24; --amber-soft:#33270e; --chip:#16293f; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;line-height:1.75;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,select,input,summary{min-height:40px;font:inherit}
+button{cursor:pointer}
+a{color:var(--teal)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+code,kbd{font-family:"JetBrains Mono",monospace;font-size:.92em;background:var(--chip);padding:.08em .38em;border-radius:6px;word-break:break-all}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:16px 18px;overflow:hidden;margin:12px 0}
+pre code{background:none;padding:0;color:inherit;font-size:.86rem;line-height:1.65;white-space:pre-wrap;word-break:break-word;display:block}
+/* hero */
+.hero{background:var(--navy);color:#eaf2fa;padding:44px 0 36px;
+  background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);
+  background-size:34px 34px}
+.hero .tag{display:inline-block;border:1px solid #2b4a6e;color:#9fd8e8;border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:700}
+.hero h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.2;margin:16px 0 10px;font-weight:900}
+.hero h1 .hl{color:#2dd4bf}
+.hero p.lead{font-size:1.08rem;color:#c4d6e8;max-width:760px;margin:0 0 20px}
+.hero-grid{display:grid;grid-template-columns:1.25fr .9fr;gap:28px;align-items:start}
+@media(max-width:820px){.hero-grid{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:rgba(255,255,255,.06);border:1px solid #24405f;border-radius:12px;padding:12px}
+.stat b{display:block;font-size:1.35rem;color:#fff;line-height:1.3}
+.stat span{font-size:.82rem;color:#9db8d2}
+.arch{background:rgba(255,255,255,.04);border:1px solid #24405f;border-radius:16px;padding:18px}
+.arch h3{margin:0 0 12px;font-size:.95rem;color:#9fd8e8}
+.arch-flow{display:flex;flex-direction:column;gap:0}
+.arch-box{background:var(--navy2);border:1.5px solid #2f587f;border-radius:10px;padding:9px 14px;text-align:center;font-weight:700}
+.arch-box small{display:block;font-weight:400;color:#9db8d2;font-size:.8rem}
+.arch-box.core{border-color:#2dd4bf;color:#5eead4}
+.arch-arrow{text-align:center;color:#5eead4;line-height:1.5;font-size:.85rem}
+.hero .note{font-size:.88rem;color:#8fa9c2;margin-top:16px}
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:var(--card);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;gap:4px;flex-wrap:wrap;padding:8px 18px;max-width:1120px;margin:0 auto}
+.nav a{white-space:nowrap;text-decoration:none;color:var(--ink);font-weight:700;font-size:.92rem;padding:8px 12px;border-radius:8px;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover{background:var(--teal-soft)}
+section{padding:38px 0 8px}
+h2{font-size:clamp(1.5rem,4vw,2rem);margin:0 0 6px;font-weight:900;line-height:1.3}
+.sub{color:var(--muted);margin:0 0 20px;max-width:820px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;word-break:break-word}
+th{background:var(--chip)}
+.mnemonic{background:var(--amber-soft);border:1.5px dashed var(--amber);border-radius:12px;padding:12px 16px;font-weight:700}
+.mnemonic small{display:block;font-weight:500;color:var(--muted)}
+.btn{background:var(--teal);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-weight:700}
+@media(prefers-color-scheme:dark){.btn{color:#06231f}}
+.btn.ghost{background:transparent;color:var(--teal);border:1.5px solid var(--teal)}
+.btn.warn{background:var(--amber);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-block;background:var(--chip);border-radius:999px;padding:3px 12px;font-size:.83rem;font-weight:700;margin:2px}
+input[type=text],input[type=number],select{background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px}
+label.chk{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-weight:500;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--teal)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.log{background:var(--code-bg);color:#a7e8c9;border-radius:12px;padding:14px 16px;font-family:"JetBrains Mono",monospace;font-size:.85rem;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow-y:auto;line-height:1.6}
+/* mindmap */
+.mm-center{background:var(--navy);color:#5eead4;text-align:center;font-weight:900;font-size:1.25rem;border-radius:16px;padding:16px;margin-bottom:14px}
+.mm-center small{display:block;color:#c4d6e8;font-weight:500;font-size:.9rem}
+.mm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.mm-grid{grid-template-columns:1fr}}
+.mm-branch{background:var(--card);border:2px solid var(--teal);border-radius:14px;padding:16px}
+.mm-branch h3{margin:0 0 8px;color:var(--teal)}
+.mm-branch ul{margin:0 0 10px;padding-left:20px}
+.mm-branch .mn{font-weight:900;color:var(--amber)}
+/* modules */
+.mod{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:20px}
+.mod-head{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.mod-num{background:var(--teal);color:#fff;font-weight:900;border-radius:12px;min-width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0}
+@media(prefers-color-scheme:dark){.mod-num{color:#06231f}}
+.mod h3{margin:0;font-size:1.3rem;line-height:1.35}
+.mod .en{color:var(--muted);font-family:"JetBrains Mono",monospace;font-size:.85rem}
+.mod .hook{font-size:1.02rem;margin:12px 0}
+.mod ul.pts{margin:8px 0;padding-left:22px}
+.mod ul.pts li{margin-bottom:6px}
+.mini-mm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--teal-soft);border-radius:12px;padding:12px 14px;margin:14px 0}
+.mini-mm .c{background:var(--navy);color:#5eead4;font-weight:900;border-radius:999px;padding:6px 16px}
+.mini-mm .b{background:var(--card);border:1.5px solid var(--teal);border-radius:999px;padding:5px 13px;font-weight:700;font-size:.9rem}
+.mini-mm .arr{color:var(--teal);font-weight:900}
+.exam-box{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+@media(max-width:720px){.exam-box{grid-template-columns:1fr}}
+.exam-box>div{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.exam-box h4{margin:0 0 6px;font-size:.95rem}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin-bottom:10px}
+summary{font-weight:700;cursor:pointer;display:flex;align-items:center;padding:8px 0}
+details p{margin:4px 0 14px}
+/* quiz */
+.q-opt{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:11px 15px;margin:7px 0;color:var(--ink)}
+.q-opt.right{border-color:var(--good);background:rgba(21,128,61,.1);font-weight:700}
+.q-opt.wrong{border-color:var(--bad);background:rgba(185,28,28,.08)}
+.q-explain{display:none;background:var(--teal-soft);border-radius:10px;padding:11px 15px;margin-top:8px}
+.q-explain.show{display:block}
+/* flashcards */
+.flash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:820px){.flash-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.flash-grid{grid-template-columns:1fr}}
+.flash{perspective:700px;min-height:150px;cursor:pointer;background:none;border:none;padding:0;text-align:left;width:100%}
+.flash-in{position:relative;width:100%;height:100%;min-height:150px;transition:transform .5s;transform-style:preserve-3d}
+.flash.flipped .flash-in{transform:rotateY(180deg)}
+.flash-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:center}
+.flash-front{background:var(--navy);color:#eaf2fa}
+.flash-front b{font-size:1.1rem;color:#5eead4}
+.flash-front span{color:#9db8d2;font-size:.85rem}
+.flash-back{background:var(--amber-soft);border:1.5px dashed var(--amber);transform:rotateY(180deg);color:var(--ink)}
+.bar-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.bar-track{flex:1;background:var(--chip);border-radius:999px;height:22px;overflow:hidden}
+.bar-fill{height:100%;background:var(--teal);border-radius:999px;transition:width .4s}
+.bar-fill.bad{background:var(--bad)}
+.state-tag{font-family:"JetBrains Mono",monospace;font-size:.78rem;font-weight:700;border-radius:6px;padding:2px 8px;color:#fff;white-space:nowrap}
+@media(max-width:640px){
+  th,td{padding:7px 6px;font-size:.86rem}
+  #crudTable th:nth-child(1),#crudTable td:nth-child(1),
+  #crudTable th:nth-child(4),#crudTable td:nth-child(4){display:none}
+  #crudTable td:nth-child(2){min-width:70px}
+  #crudTable .crud-amt{width:72px!important}
+  #crudTable .crud-del{padding:6px 8px!important;white-space:nowrap}
+  .state-tag{font-size:.7rem;padding:2px 5px}
+}
+.st-Added{background:#15803d}.st-Modified{background:#b45309}.st-Deleted{background:#b91c1c}.st-Unchanged{background:#64748b}
+tr.deleted td{opacity:.5;text-decoration:line-through}
+.score-big{font-size:2.2rem;font-weight:900;color:var(--teal)}
+footer{padding:36px 0 48px;color:var(--muted);font-size:.92rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">dotnet/efcore · 約 14,828 星（2026-12-29 查詢）· 微軟官方開源 ORM</span>
+    <div class="hero-grid">
+      <div>
+        <h1>EF Core<br><span class="hl">資料存取全覽</span></h1>
+        <p class="lead">一句話講完：<strong>你寫 C# 物件和 LINQ，EF Core 幫你翻譯成 SQL、送進資料庫、再把結果變回物件。</strong>不用自己拼 SQL 字串、不用手動開關連線、不用一欄一欄把資料塞進物件。這是 .NET 世界操作關聯式資料庫的標準工具，信保基金程式開發與資料庫管理兩類考試、面試都繞不開它。</p>
+        <div class="stats">
+          <div class="stat"><b>16</b><span>完整教學模組</span></div>
+          <div class="stat"><b>17</b><span>心智圖（整體＋每章）</span></div>
+          <div class="stat"><b>6</b><span>可操作實作台</span></div>
+          <div class="stat"><b>18</b><span>測驗題附詳解</span></div>
+        </div>
+        <p class="note">誠實聲明：EF Core 是微軟的開源專案，本站是學習整理與展示，不是冒充作者。面試正確講法：「我讀過官方專案的架構，並用它實作了保證案件資料層。」官方倉庫：<a href="https://github.com/dotnet/efcore" style="color:#5eead4">github.com/dotnet/efcore</a>；微軟文件：<a href="https://learn.microsoft.com/zh-tw/dotnet/architecture/modern-web-apps-azure/work-with-data-in-asp-net-core-apps" style="color:#5eead4">ASP.NET Core 資料存取</a>。</p>
+      </div>
+      <div class="arch" aria-label="EF Core 架構圖">
+        <h3>它站在哪裡 — 資料流向圖</h3>
+        <div class="arch-flow">
+          <div class="arch-box">你的 C# 程式<small>Controller / Service / Blazor 頁面</small></div>
+          <div class="arch-arrow">▼ 寫 LINQ、改物件屬性</div>
+          <div class="arch-box core">DbContext（總管）<small>DbSet 表格抽屜 · 變更追蹤 · SaveChanges</small></div>
+          <div class="arch-arrow">▼ 翻譯成 SQL（參數化，防注入）</div>
+          <div class="arch-box">Provider（插頭）<small>SqlServer / SQLite / Npgsql / Pomelo</small></div>
+          <div class="arch-arrow">▼ 各家資料庫方言</div>
+          <div class="arch-box">資料庫<small>SQL Server · PostgreSQL · MySQL · SQLite</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav"><div class="nav-in">
+  <a href="#mindmap">整體心智圖</a><a href="#route">學習路線</a><a href="#modules">16 模組</a>
+  <a href="#demos">實作台</a><a href="#quiz">測驗</a><a href="#flash">速記卡</a>
+  <a href="#interview">面試問答</a><a href="#cheat">指令速查</a><a href="#check">完整度自檢</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="mindmap">
+  <h2>整體心智圖：六大分支，一句口訣</h2>
+  <p class="sub">先背這張圖，整站的骨架就有了。六個分支的首字串起來是總口訣：<strong>「模查寫演進實，六字走天下」</strong>——模型先行、查詢翻譯、寫入追蹤、演進遷移、進階擴充、實務落地。</p>
+  <div class="mm-center">EF Core 資料存取<small>寫物件、存資料，翻譯交給它</small></div>
+  <div class="mm-grid">
+    <div class="mm-branch"><h3>1 模型 Model</h3><ul><li>實體 Entity 與慣例</li><li>Fluent API 設定</li><li>關聯：一對多／多對多</li></ul><div class="mn">口訣：模型先行，圖紙先畫</div></div>
+    <div class="mm-branch"><h3>2 查詢 Query</h3><ul><li>LINQ 翻譯成 SQL</li><li>Include 載入策略</li><li>投影、唯讀、分頁</li></ul><div class="mn">口訣：LINQ 點餐，ToList 上菜</div></div>
+    <div class="mm-branch"><h3>3 寫入 Save</h3><ul><li>CRUD 與 SaveChanges</li><li>變更追蹤 EntityState</li><li>交易與並發控制</li></ul><div class="mn">口訣：先登記，Save 才落盤</div></div>
+    <div class="mm-branch"><h3>4 演進 Migrations</h3><ul><li>dotnet ef 指令</li><li>Up／Down 與歷史表</li><li>種子資料 Seeding</li></ul><div class="mn">口訣：改模型、產遷移、更新庫</div></div>
+    <div class="mm-branch"><h3>5 進階 Advanced</h3><ul><li>原生 SQL 與參數化</li><li>值轉換、影子屬性、軟刪除</li><li>攔截器、Context 工廠</li></ul><div class="mn">口訣：進階三寶，轉影過</div></div>
+    <div class="mm-branch"><h3>6 實務 Practice</h3><ul><li>測試策略</li><li>Clean Architecture 定位</li><li>面試答題框架</li></ul><div class="mn">口訣：放基礎層，不污染核心</div></div>
+  </div>
+</section>
+
+<section id="route">
+  <h2>學習路線：小白到面試，三個階段</h2>
+  <p class="sub">不用一次全背。照順序走，每階段都有明確的「學完能做什麼」。</p>
+  <div class="grid3">
+    <div class="card"><h3>階段一：能跑起來（模組 1–8）</h3><p>裝 Provider、寫 DbContext、建實體、跑第一次遷移、完成 CRUD。</p><p><strong>驗收：</strong>自己建一個保證案件小專案，資料真的進得了資料庫、查得出來。</p></div>
+    <div class="card"><h3>階段二：寫得正確（模組 9–13）</h3><p>LINQ 翻譯、Include 防 N+1、變更追蹤、交易、效能四招。</p><p><strong>驗收：</strong>看得懂 EF Core 產生的 SQL，知道查詢慢在哪裡。</p></div>
+    <div class="card"><h3>階段三：講得出來（模組 14–16）</h3><p>原生 SQL、進階功能、測試與架構定位，配面試問答區反覆練。</p><p><strong>驗收：</strong>面試官問「EF Core 跟 Dapper 怎麼選」，你答得出取捨。</p></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">先分清楚：EF Core、ADO.NET、Dapper 三者關係</h3>
+    <table>
+      <tr><th>工具</th><th>是什麼</th><th>你寫什麼</th><th>適合</th></tr>
+      <tr><td><strong>ADO.NET</strong></td><td>最底層的資料存取 API</td><td>連線、指令、DataReader 全部手動</td><td>極致控制、特殊情境</td></tr>
+      <tr><td><strong>Dapper</strong></td><td>輕量 Micro-ORM</td><td>自己寫 SQL，它幫你對應物件</td><td>查詢效能優先、SQL 熟練</td></tr>
+      <tr><td><strong>EF Core</strong></td><td>完整 ORM</td><td>C# 物件＋LINQ，它產生 SQL</td><td>開發速度、遷移、變更追蹤、一般 CRUD 系統</td></tr>
+    </table>
+    <p style="margin-bottom:0">口訣：<strong>「ADO 是手排、Dapper 是半自排、EF 是自排」</strong>——越自動越省力，越手動越可控。實務上常混用：一般功能 EF Core，效能熱點查詢換 Dapper。</p>
+  </div>
+</section>
+
+<section id="modules">
+  <h2>16 個模組：從安裝到面試，逐章學完</h2>
+  <p class="sub">每章固定五件套：白話講解、程式碼、章心智圖、記憶口訣、考點＋面試問法。搜尋框可篩選章節（例如輸入「遷移」或「N+1」）。</p>
+  <div class="controls">
+    <input type="text" id="modSearch" placeholder="搜尋模組關鍵字…" aria-label="搜尋模組" style="flex:1;min-width:200px">
+    <span id="modCount" class="chip"></span>
+  </div>
+  <div id="modList"></div>
+</section>
+
+<section id="demos">
+  <h2>六個實作台：動手操作，不是看圖說故事</h2>
+  <p class="sub">以下全部在瀏覽器內即時運算，模擬 EF Core 的真實行為（產生的 SQL、追蹤狀態、查詢次數）。範例資料用信保保證案件，貼近考試情境。</p>
+
+  <div class="card" id="demo-linq">
+    <h3 style="margin-top:0">實作台 1：LINQ → SQL 翻譯器</h3>
+    <p>勾選條件，看 C# LINQ 如何即時翻譯成 SQL，結果表同步篩選。這就是 EF Core 每天在做的事。</p>
+    <div class="controls">
+      <label class="chk"><input type="checkbox" id="lqWhere" checked> Where 狀態＝核准</label>
+      <label class="chk"><input type="checkbox" id="lqAmount"> Where 金額 ≥ 100 萬</label>
+      <label class="chk"><input type="checkbox" id="lqOrder" checked> OrderBy 金額（大→小）</label>
+      <label class="chk"><input type="checkbox" id="lqInclude"> Include 銀行</label>
+      <label class="chk"><input type="checkbox" id="lqNoTrack" checked> AsNoTracking 唯讀</label>
+      <label>Take 筆數
+        <select id="lqTake"><option value="0">全部</option><option value="3" selected>3</option><option value="5">5</option></select>
+      </label>
+    </div>
+    <div class="grid2">
+      <div><strong>你寫的 C#</strong><pre><code id="lqCsharp"></code></pre></div>
+      <div><strong>EF Core 產生的 SQL</strong><pre><code id="lqSql"></code></pre></div>
+    </div>
+    <div id="lqResult"></div>
+  </div>
+
+  <div class="card" id="demo-crud">
+    <h3 style="margin-top:0">實作台 2：CRUD＋變更追蹤模擬器</h3>
+    <p>新增、修改、刪除都只是「登記狀態」，按下 <code>SaveChanges()</code> 才真的產生 SQL 落盤。觀察每列的 EntityState 標籤變化。</p>
+    <div id="crudTable"></div>
+    <div class="controls">
+      <input type="text" id="crudName" placeholder="新申請人名稱" aria-label="新申請人名稱">
+      <input type="number" id="crudAmount" placeholder="金額（萬）" aria-label="金額" style="width:130px">
+      <button class="btn ghost" id="crudAdd">＋ Add 新增登記</button>
+      <button class="btn" id="crudSave">SaveChanges() 落盤</button>
+      <button class="btn warn" id="crudReset">重設</button>
+    </div>
+    <p style="margin:4px 0">修改方式：直接改表格內的金額欄位；刪除：按每列的「刪除登記」。</p>
+    <div class="log" id="crudLog">變更追蹤器待命中…先做一個動作試試。</div>
+  </div>
+
+  <div class="card" id="demo-mig">
+    <h3 style="margin-top:0">實作台 3：Migrations 遷移演練</h3>
+    <p>模型一步步演進，看每次遷移的 Up 方法與 <code>__EFMigrationsHistory</code> 歷史表如何記錄。</p>
+    <div class="controls">
+      <button class="btn ghost" id="migPrev">◀ 上一步</button>
+      <strong id="migStepLabel"></strong>
+      <button class="btn" id="migNext">下一步 ▶</button>
+    </div>
+    <p id="migDesc"></p>
+    <div class="grid2">
+      <div><strong>指令</strong><pre><code id="migCmd"></code></pre><strong>Up() 內容</strong><pre><code id="migUp"></code></pre></div>
+      <div><strong>__EFMigrationsHistory</strong><div id="migHist"></div>
+      <p class="mnemonic" style="margin-top:12px">口訣：改模型、產遷移、更新庫<small>Down() 是反悔藥：database update 指定舊遷移即可退版</small></p></div>
+    </div>
+  </div>
+
+  <div class="card" id="demo-n1">
+    <h3 style="margin-top:0">實作台 4：N+1 查詢災難模擬器</h3>
+    <p>查 N 筆案件、再逐筆查銀行名稱：如果沒用 <code>Include</code>，就是 1＋N 次查詢。拖動筆數，看差距拉開。</p>
+    <div class="controls">
+      <label>案件筆數 <strong id="n1CountLabel">20</strong>
+        <input type="range" id="n1Count" min="5" max="100" value="20" style="vertical-align:middle;min-height:40px">
+      </label>
+      <label class="chk"><input type="checkbox" id="n1Include"> 使用 Include 一次載入</label>
+    </div>
+    <div class="bar-row"><span style="min-width:150px">逐筆查（懶載入迴圈）</span><div class="bar-track"><div class="bar-fill bad" id="n1BarBad"></div></div><strong id="n1BadNum"></strong></div>
+    <div class="bar-row"><span style="min-width:150px">Include 一次載入</span><div class="bar-track"><div class="bar-fill" id="n1BarGood"></div></div><strong id="n1GoodNum"></strong></div>
+    <p id="n1Verdict"></p>
+  </div>
+
+  <div class="card" id="demo-er">
+    <h3 style="margin-top:0">實作台 5：關聯圖探索（保證案件資料模型）</h3>
+    <p>點任一實體，看它的主鍵、外鍵、導覽屬性與關聯型態。這正是 Fluent API 要描述的東西。</p>
+    <div class="controls" id="erBtns"></div>
+    <div id="erDetail"></div>
+  </div>
+
+  <div class="card" id="demo-conc">
+    <h3 style="margin-top:0">實作台 6：並發衝突演練（RowVersion）</h3>
+    <p>兩位承辦同時編輯同一案件。先讓 A 存檔，再讓 B 用舊版本存檔，看 EF Core 如何擋下覆蓋、丟出 <code>DbUpdateConcurrencyException</code>。</p>
+    <div class="grid2">
+      <div style="border:1px solid var(--line);border-radius:12px;padding:16px">
+        <h4 style="margin-top:0">承辦 A</h4>
+        <p>讀到的版本：<code id="concVerA"></code></p>
+        <label>核准金額（萬）<input type="number" id="concAmtA" value="500" style="width:120px"></label>
+        <div class="controls"><button class="btn" id="concSaveA">A 存檔</button></div>
+      </div>
+      <div style="border:1px solid var(--line);border-radius:12px;padding:16px">
+        <h4 style="margin-top:0">承辦 B</h4>
+        <p>讀到的版本：<code id="concVerB"></code></p>
+        <label>核准金額（萬）<input type="number" id="concAmtB" value="450" style="width:120px"></label>
+        <div class="controls"><button class="btn" id="concSaveB">B 存檔</button>
+        <button class="btn ghost" id="concReload">B 重新讀取</button></div>
+      </div>
+    </div>
+    <p>資料庫現況：核准金額 <strong id="concDbAmt"></strong> 萬，RowVersion <code id="concDbVer"></code>
+      <button class="btn warn" id="concReset" style="margin-left:10px">重設演練</button></p>
+    <div class="log" id="concLog">兩人同時讀到同一版本。先按「A 存檔」，再按「B 存檔」。</div>
+  </div>
+</section>
+
+<section id="quiz">
+  <h2>測驗：18 題，答完立刻看詳解</h2>
+  <p class="sub">涵蓋筆試與面試最常問的概念。先自己想，再點選項。</p>
+  <p>目前得分：<span class="score-big" id="quizScore">0 / 18</span>
+  <button class="btn ghost" id="quizReset" style="margin-left:12px">重做測驗</button></p>
+  <div id="quizList"></div>
+</section>
+
+<section id="flash">
+  <h2>速記卡：12 張，點卡片翻面</h2>
+  <p class="sub">正面是問題，背面是答案＋口訣。考前一天只刷這區＋心智圖。</p>
+  <div class="flash-grid" id="flashGrid"></div>
+</section>
+
+<section id="interview">
+  <h2>面試問答：10 題標準答法</h2>
+  <p class="sub">每題給「先講結論、再講取捨」的答題骨架，背骨架不要背稿。</p>
+  <div id="interviewList"></div>
+</section>
+
+<section id="cheat">
+  <h2>指令與 API 速查</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0">dotnet ef 指令</h3>
+      <table>
+        <tr><th>指令</th><th>做什麼</th></tr>
+        <tr><td><code>dotnet tool install --global dotnet-ef</code></td><td>安裝 EF 工具（一次）</td></tr>
+        <tr><td><code>dotnet ef migrations add 名稱</code></td><td>依模型差異產生遷移</td></tr>
+        <tr><td><code>dotnet ef database update</code></td><td>套用遷移到資料庫</td></tr>
+        <tr><td><code>dotnet ef database update 遷移名</code></td><td>退版／進版到指定遷移</td></tr>
+        <tr><td><code>dotnet ef migrations script --idempotent</code></td><td>產生部署用 SQL 腳本</td></tr>
+        <tr><td><code>dotnet ef dbcontext scaffold 連線字串 Provider</code></td><td>由現有資料庫反向產生模型</td></tr>
+        <tr><td><code>dotnet ef migrations remove</code></td><td>移除最後一個未套用遷移</td></tr>
+      </table>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Provider 套件對照</h3>
+      <table>
+        <tr><th>資料庫</th><th>NuGet 套件</th><th>設定方法</th></tr>
+        <tr><td>SQL Server</td><td>Microsoft.EntityFrameworkCore.SqlServer</td><td><code>UseSqlServer()</code></td></tr>
+        <tr><td>SQLite</td><td>Microsoft.EntityFrameworkCore.Sqlite</td><td><code>UseSqlite()</code></td></tr>
+        <tr><td>PostgreSQL</td><td>Npgsql.EntityFrameworkCore.PostgreSQL</td><td><code>UseNpgsql()</code></td></tr>
+        <tr><td>MySQL</td><td>Pomelo.EntityFrameworkCore.MySql</td><td><code>UseMySql()</code></td></tr>
+        <tr><td>記憶體（測試）</td><td>Microsoft.EntityFrameworkCore.InMemory</td><td><code>UseInMemoryDatabase()</code></td></tr>
+      </table>
+      <p style="margin-bottom:0">口訣：<strong>「一庫一包，Provider 是插頭」</strong>——換資料庫主要換套件與設定，LINQ 程式碼大多不動。</p>
+    </div>
+  </div>
+</section>
+
+<section id="check">
+  <h2>完整度自檢：小白也能驗牌</h2>
+  <p class="sub">不用懂程式，照這張表數：每一項都在本頁找得到、點得動。</p>
+  <div class="card">
+    <table>
+      <tr><th>驗收項目</th><th>數量</th><th>在哪裡驗</th></tr>
+      <tr><td>教學模組（安裝→面試）</td><td>16 章</td><td>「16 模組」區，搜尋框可篩</td></tr>
+      <tr><td>心智圖（整體＋每章）</td><td>17 張</td><td>整體心智圖區＋每章藍綠色節點列</td></tr>
+      <tr><td>記憶口訣</td><td>每章至少 1 句</td><td>每章黃色虛線框</td></tr>
+      <tr><td>可操作實作台</td><td>6 個</td><td>LINQ 翻譯、CRUD 追蹤、遷移、N+1、關聯圖、並發</td></tr>
+      <tr><td>測驗題附詳解</td><td>18 題</td><td>測驗區，點選項即判對錯</td></tr>
+      <tr><td>速記卡</td><td>12 張</td><td>速記卡區，點卡翻面</td></tr>
+      <tr><td>面試問答</td><td>10 題</td><td>面試問答區，點題目展開</td></tr>
+      <tr><td>指令／Provider 速查</td><td>2 張表</td><td>指令速查區</td></tr>
+    </table>
+  </div>
+</section>
+
+</main>
+<footer><div class="wrap">
+  <p>EF Core 資料存取全覽 — 學習整理自微軟官方開源專案 <a href="https://github.com/dotnet/efcore">dotnet/efcore</a>（約 14,828 星，2026-12-29 查詢）與微軟官方文件。範例以信保保證案件為情境，程式碼為教學示意，正式專案請以官方文件與實際資料庫驗證。十一個公開產品系列之一。</p>
+</div></footer>
+
+<script>
+var MODULES=[
+{n:1,t:"ORM 是什麼：EF Core 的定位",en:"Object-Relational Mapping",lv:"入門",hook:"資料庫講表格與 SQL，C# 講物件與屬性，兩邊語言不通。ORM 就是翻譯官：把物件對應到表格列、屬性對應到欄位，查詢與存檔自動翻譯。EF Core 是微軟官方、跨平台、開源的 ORM，也是 .NET 操作關聯式資料庫的預設選擇。",
+pts:["沒有 ORM：手寫 SQL 字串、開連線、逐欄讀 DataReader、拼字串還要防 SQL Injection。","有 EF Core：寫 LINQ 與改屬性，SQL 產生、參數化、連線管理都包辦。","代價：多一層抽象，產生的 SQL 不一定最優；效能熱點可局部改用 Dapper 或原生 SQL。","EF Core 與舊版 EF6 不同：EF6 綁 .NET Framework，EF Core 跨平台、效能與功能持續演進，新專案一律 EF Core。"],
+code:"// 你寫的 C#\nvar cases = await db.GuaranteeCases\n    .Where(c => c.Status == \"核准\")\n    .ToListAsync();\n\n// EF Core 翻譯出的 SQL（參數化）\n// SELECT [g].[Id], [g].[Applicant], ...\n// FROM [GuaranteeCases] AS [g]\n// WHERE [g].[Status] = @__status_0",
+mn:"寫物件、存資料，翻譯交給它",mnSub:"ORM＝物件與表格之間的翻譯官",
+mind:["物件↔表格列","屬性↔欄位","LINQ→SQL","自動參數化"],
+exam:"筆試常考 ORM 定義與優缺點：提高開發效率、減少樣板碼；缺點是抽象成本與複雜查詢效能。",
+iv:"「為什麼用 EF Core 不手寫 SQL？」答：開發速度、型別安全、遷移管理；並補充效能熱點的逃生門（原生 SQL／Dapper）。"},
+{n:2,t:"安裝與 Provider：換資料庫換插頭",en:"Providers & NuGet Packages",lv:"入門",hook:"EF Core 本體不綁任何資料庫，靠 Provider 套件接上各家資料庫。SQL Server、PostgreSQL、MySQL、SQLite 各有自己的 Provider，負責產生該資料庫方言的 SQL。",
+pts:["安裝兩件套：Provider 套件（執行期）＋ Microsoft.EntityFrameworkCore.Design（遷移工具用，開發期）。","在 Program.cs 用 AddDbContext 註冊，連線字串放 appsettings.json，不要寫死在程式碼。","AddDbContext 預設 Scoped 生命週期：每個 HTTP 請求一個 DbContext 實例，這是刻意設計（DbContext 非執行緒安全）。","換資料庫：換套件＋換 UseXxx 設定，絕大多數 LINQ 不用改；但各家 SQL 方言與功能支援仍有差異。"],
+code:"// 安裝（SQL Server 為例）\n// dotnet add package Microsoft.EntityFrameworkCore.SqlServer\n// dotnet add package Microsoft.EntityFrameworkCore.Design\n\nbuilder.Services.AddDbContext<AppDbContext>(options =>\n    options.UseSqlServer(\n        builder.Configuration.GetConnectionString(\"Default\")));",
+mn:"一庫一包，Provider 是插頭",mnSub:"本體是主機，Provider 決定插哪種資料庫",
+mind:["SqlServer","Npgsql","Pomelo MySQL","SQLite","InMemory 測試"],
+exam:"考點：Provider 角色、AddDbContext 的 Scoped 生命週期、連線字串放設定檔。",
+iv:"「DbContext 生命週期為什麼是 Scoped？」答：它持有變更追蹤狀態且非執行緒安全，一請求一實例最安全。"},
+{n:3,t:"DbContext 與 DbSet：總管與抽屜",en:"DbContext & DbSet<T>",lv:"入門",hook:"DbContext 是資料存取的總管，兼任兩個角色：工作單元（Unit of Work，追蹤所有變更、SaveChanges 一次提交）與連線管理員。DbSet<T> 是它底下的抽屜，一個抽屜對應一張表。",
+pts:["自訂 Context 繼承 DbContext，建構子接收 DbContextOptions 傳給基底。","每個 DbSet<T> 屬性對應一張表；查詢、Add、Remove 都從 DbSet 開始。","OnModelCreating 是用 Fluent API 描述模型的地方（第 5 章）。","DbContext 用完要釋放：DI 注入時框架自動處理；手動 new 要用 using。","一個應用程式可以有多個 DbContext（例如讀寫分離、不同資料庫）。"],
+code:"public class AppDbContext : DbContext\n{\n    public AppDbContext(DbContextOptions<AppDbContext> options)\n        : base(options) { }\n\n    public DbSet<GuaranteeCase> GuaranteeCases => Set<GuaranteeCase>();\n    public DbSet<Bank> Banks => Set<Bank>();\n    public DbSet<Applicant> Applicants => Set<Applicant>();\n}",
+mn:"Context 是總管，DbSet 是抽屜",mnSub:"總管管變更與連線，抽屜裝一張表",
+mind:["工作單元","連線管理","DbSet＝表格","SaveChanges 提交"],
+exam:"考點：DbContext 雙角色、DbSet 對應表格、非執行緒安全不可跨請求共用。",
+iv:"「DbContext 是 Repository 嗎？」答：它本身已是 Unit of Work＋Repository 的組合，再包一層要講得出理由（見第 16 章）。"},
+{n:4,t:"實體與慣例：Id 是門牌",en:"Entities & Conventions",lv:"入門",hook:"實體就是普通 C# 類別（POCO），不用繼承任何基底。EF Core 靠慣例自動對應：名為 Id 或 類別名+Id 的屬性自動變主鍵，類別名（複數化）變表名，屬性變欄位。慣例先行，設定只寫例外。",
+pts:["主鍵慣例：Id 或 GuaranteeCaseId；整數主鍵預設資料庫自動遞增（Identity）。","字串屬性對應 nvarchar(max)，可空性依 C# nullable 標記推斷。","導覽屬性（Navigation Property）表示關聯：GuaranteeCase.Bank、Bank.Cases。","外鍵慣例：BankId 這種 關聯名+Id 會被認出是外鍵。","不想被對應的屬性加 [NotMapped]；計算屬性通常不入庫。"],
+code:"public class GuaranteeCase\n{\n    public int Id { get; set; }              // 主鍵（慣例）\n    public string Applicant { get; set; } = \"\";\n    public decimal Amount { get; set; }\n    public string Status { get; set; } = \"審核中\";\n    public int BankId { get; set; }          // 外鍵（慣例）\n    public Bank Bank { get; set; } = null!;  // 導覽屬性\n}",
+mn:"Id 是門牌，慣例先行",mnSub:"命名對了，設定就少了",
+mind:["Id＝主鍵","BankId＝外鍵","導覽屬性","POCO 純類別"],
+exam:"考點：主鍵／外鍵命名慣例、Identity 自動遞增、[NotMapped] 用途。",
+iv:"「實體要繼承基底類別嗎？」答：不用，POCO 即可，保持領域模型乾淨。"},
+{n:5,t:"模型設定：Fluent API 與 Data Annotations",en:"Fluent API vs Data Annotations",lv:"核心",hook:"慣例不夠用時要設定模型：欄位長度、必填、唯一索引、刪除行為……兩種寫法：Data Annotations 是貼在屬性上的標籤，Fluent API 是集中在 OnModelCreating 的規格書。實務主流是 Fluent API，因為控制力最強、實體保持乾淨。",
+pts:["Data Annotations：[Required]、[MaxLength(50)]、[Key]、[Table(\"...\")]，簡單直觀但污染實體。","Fluent API：modelBuilder.Entity<T>().Property(...).HasMaxLength(50)，功能最完整（複合鍵、索引、關聯刪除行為只能用它）。","大型專案用 IEntityTypeConfiguration<T> 把每個實體的設定拆成獨立檔案，再用 ApplyConfigurationsFromAssembly 掃描載入。","HasPrecision(18,2) 設定 decimal 精度，避免金額欄位被截斷——金融情境必考。","全域慣例可用 ConfigureConventions 統一設定（例如所有字串預設長度）。"],
+code:"protected override void OnModelCreating(ModelBuilder modelBuilder)\n{\n    modelBuilder.Entity<GuaranteeCase>(e =>\n    {\n        e.Property(c => c.Applicant).HasMaxLength(50).IsRequired();\n        e.Property(c => c.Amount).HasPrecision(18, 2);\n        e.HasIndex(c => c.Status);\n        e.HasOne(c => c.Bank)\n         .WithMany(b => b.Cases)\n         .HasForeignKey(c => c.BankId)\n         .OnDelete(DeleteBehavior.Restrict);\n    });\n}",
+mn:"標籤貼身上，Fluent 寫規格書",mnSub:"小設定用標籤，大專案用規格書",
+mind:["[Required] 標籤","HasMaxLength","HasIndex 索引","設定拆檔"],
+exam:"考點：兩種設定方式差異、decimal 精度、唯一索引 HasIndex().IsUnique()。",
+iv:"「你偏好哪種？」答：Fluent API，理由是關注點分離＋功能完整；簡單驗證屬性可留 Annotations。"},
+{n:6,t:"關聯：一對多、多對多、一對一",en:"Relationships",lv:"核心",hook:"資料庫的靈魂是關聯。一個銀行有多筆保證案件（一對多），一筆案件可有多位保證人、一位保證人也可擔保多筆（多對多），案件與審核紀錄一對一。EF Core 用外鍵＋導覽屬性描述，查詢時用 Include 把關聯資料一起載入。",
+pts:["一對多：子表放外鍵（GuaranteeCase.BankId），父表放集合導覽（Bank.Cases）。","多對多：EF Core 5+ 可直接雙向集合導覽，自動產生中介表；需要額外欄位時才手動建中介實體。","一對一：外鍵加唯一索引，HasOne().WithOne()。","刪除行為 DeleteBehavior：Cascade 連帶刪除、Restrict 禁止刪除、SetNull 外鍵設空。金融資料多用 Restrict 防誤刪。","外鍵可空＝選填關聯；不可空＝必填關聯，影響刪除行為預設值。"],
+code:"// 一對多：銀行 → 案件\nmodelBuilder.Entity<GuaranteeCase>()\n    .HasOne(c => c.Bank)\n    .WithMany(b => b.Cases)\n    .HasForeignKey(c => c.BankId)\n    .OnDelete(DeleteBehavior.Restrict);\n\n// 多對多：案件 ↔ 保證人（自動中介表）\nmodelBuilder.Entity<GuaranteeCase>()\n    .HasMany(c => c.Guarantors)\n    .WithMany(g => g.Cases);",
+mn:"外鍵牽線，導覽走路",mnSub:"外鍵是線，導覽屬性是走過去的路",
+mind:["一對多","多對多中介表","一對一","Cascade／Restrict"],
+exam:"考點：三種關聯的建模方式、刪除行為差異、多對多中介表。",
+iv:"「刪除銀行時案件怎麼辦？」答：依業務選 Restrict 擋下或軟刪除，金融系統不輕易 Cascade。"},
+{n:7,t:"Migrations 遷移：讓 Schema 跟著模型走",en:"Migrations",lv:"核心",hook:"改了實體類別，資料庫表格不會自己變。Migrations 把模型差異記錄成一支支版本化的變更腳本：Up() 往前套用、Down() 退回，歷史記在 __EFMigrationsHistory 表。就像資料庫版的 Git。",
+pts:["三步循環：改模型 → dotnet ef migrations add 名稱 → dotnet ef database update。","遷移檔進版控（Git），團隊成員拉下來 update 就同步 Schema。","正式環境部署：產生冪等 SQL 腳本（migrations script --idempotent）交 DBA 審核，或程式啟動時 Database.Migrate()。","不要手改已套用的遷移；要修正就新增一支遷移。","種子資料用 HasData 寫在模型設定裡，會隨遷移一起進資料庫。","EnsureCreated() 只適合原型，與 Migrations 互斥，正式專案不用。"],
+code:"dotnet ef migrations add AddGuaranteeCaseTable\ndotnet ef database update\n\n# 退版到指定遷移\ndotnet ef database update Init\n\n# 產生部署腳本\ndotnet ef migrations script --idempotent -o migrate.sql",
+mn:"改模型、產遷移、更新庫",mnSub:"三步循環，Schema 永遠跟得上程式",
+mind:["add 產生","update 套用","Up／Down","歷史表","種子資料"],
+exam:"考點：遷移指令、Up/Down、歷史表、EnsureCreated 與 Migrate 差異。",
+iv:"「正式環境怎麼部署遷移？」答：冪等腳本＋審核，或啟動時 Migrate 並說明風險取捨。"},
+{n:8,t:"CRUD 與 SaveChanges：先登記後落盤",en:"CRUD & SaveChanges",lv:"核心",hook:"新增、修改、刪除在 EF Core 裡都只是先在記憶體登記狀態，按下 SaveChanges() 才一次產生 INSERT／UPDATE／DELETE 送進資料庫，而且包在同一個交易裡——全成功或全失敗。",
+pts:["新增：db.Cases.Add(entity) 登記為 Added，SaveChanges 後主鍵自動回填到物件。","修改：查出實體、改屬性、SaveChanges。變更追蹤自動比對差異，只更新有變的欄位。","刪除：db.Cases.Remove(entity) 登記為 Deleted。實務常改軟刪除（IsDeleted 旗標）。","SaveChanges 回傳受影響筆數；SaveChangesAsync 是非同步版，Web 專案用它避免阻塞執行緒。","批次大量寫入：AddRange 一次登記多筆；上萬筆考慮 ExecuteUpdate／原生 SQL（第 13 章）。"],
+code:"// 新增\nvar c = new GuaranteeCase { Applicant = \"大同精密\", Amount = 800 };\ndb.GuaranteeCases.Add(c);\nawait db.SaveChangesAsync();   // c.Id 已回填\n\n// 修改：查出、改值、存檔\nvar exist = await db.GuaranteeCases.FindAsync(c.Id);\nexist!.Status = \"核准\";\nawait db.SaveChangesAsync();\n\n// 刪除\ndb.GuaranteeCases.Remove(exist);\nawait db.SaveChangesAsync();",
+mn:"加改刪先登記，Save 才落盤",mnSub:"SaveChanges 是一次提交的總開關",
+mind:["Add 登記","改屬性","Remove 登記","SaveChanges 提交"],
+exam:"考點：SaveChanges 交易原子性、主鍵回填、FindAsync 先查追蹤快取。",
+iv:"「改了屬性忘記 SaveChanges 會怎樣？」答：只改記憶體，資料庫不變，請求結束即消失。"},
+{n:9,t:"LINQ 查詢：點餐單與上菜",en:"LINQ Queries & Deferred Execution",lv:"核心",hook:"LINQ 查詢是「點餐單」：Where、OrderBy、Select 一步步組裝，此刻還沒進廚房。直到 ToListAsync、FirstOrDefaultAsync、CountAsync 這類物化方法呼叫，EF Core 才翻譯成 SQL 送出。這叫延遲執行（Deferred Execution），是新手最常踩的坑。",
+pts:["IQueryable 是還沒執行的查詢（可繼續組合條件），IEnumerable 是已在記憶體的資料。","投影 Select 只抓需要的欄位，比 SELECT * 省流量又快；回傳 DTO 而非實體是好習慣。","FirstOrDefault 查不到回 null；Single 要求恰好一筆，多筆或零筆都丟例外；FindAsync 用主鍵查、先看追蹤快取。","無法翻譯成 SQL 的 C# 方法會在執行期丟例外（EF Core 不再默默改成用戶端評估）。","分頁：OrderBy 後 Skip/Take；沒有排序的分頁結果不穩定。"],
+code:"var query = db.GuaranteeCases\n    .Where(c => c.Status == \"核准\")\n    .OrderByDescending(c => c.Amount);\n// ↑ 到這裡還沒查資料庫（IQueryable）\n\nvar page = await query\n    .Skip(0).Take(10)\n    .Select(c => new CaseDto(c.Id, c.Applicant, c.Amount))\n    .ToListAsync();\n// ↑ ToListAsync 才真正送出 SQL",
+mn:"LINQ 是點餐單，ToList 才上菜",mnSub:"組裝查詢不花錢，物化才打資料庫",
+mind:["延遲執行","IQueryable","Select 投影","Skip／Take 分頁"],
+exam:"考點：延遲執行、IQueryable vs IEnumerable、First/Single/Find 差異。",
+iv:"「查詢什麼時候真的執行？」答：物化方法呼叫時；並舉例迴圈重複列舉造成多次查詢的坑。"},
+{n:10,t:"載入策略與 N+1：一次載還是逐筆查",en:"Loading Strategies & N+1",lv:"核心",hook:"案件有銀行導覽屬性，銀行資料什麼時候載入？三種策略：Eager 用 Include 一次 JOIN 載入；Explicit 事後手動 Load；Lazy 存取時自動查——但在迴圈裡逐筆觸發，就變成 1+N 次查詢的 N+1 災難。",
+pts:["Eager Loading：Include(c => c.Bank)，多層用 ThenInclude。最常用、最可預測。","Lazy Loading：需裝 Proxies 套件＋virtual 導覽屬性，看似方便，迴圈中悄悄爆查詢次數。","Explicit Loading：db.Entry(c).Reference(x => x.Bank).LoadAsync()，需要時才載。","Include 多個集合會造成笛卡兒積膨脹，用 AsSplitQuery 拆成多次查詢換取資料量。","判斷 N+1：開啟 EF Core SQL 日誌，看同型查詢是否重複出現。"],
+code:"// 好：Include 一次載入（1 次 JOIN 查詢）\nvar cases = await db.GuaranteeCases\n    .Include(c => c.Bank)\n    .ToListAsync();\n\n// 壞：迴圈逐筆查銀行（1 + N 次查詢）\nforeach (var c in cases)\n    Console.WriteLine(c.Bank.Name); // Lazy 觸發逐筆查詢",
+mn:"Include 一次載，迴圈查是 N+1",mnSub:"先想清楚要什麼資料，一次拿齊",
+mind:["Include 預載","ThenInclude 多層","Lazy 懶載入","AsSplitQuery"],
+exam:"考點：三種載入策略、N+1 成因與解法、笛卡兒積與 Split Query。",
+iv:"「頁面變慢怎麼查？」答：看 SQL 日誌找 N+1，改 Include 或投影查詢。"},
+{n:11,t:"變更追蹤：監視器與唯讀模式",en:"Change Tracking",lv:"核心",hook:"查出的實體被 DbContext 的變更追蹤器盯著：它存一份原始快照，SaveChanges 時比對差異、產生最小 UPDATE。代價是記憶體與比對成本——唯讀查詢用 AsNoTracking 關掉監視器，是性價比最高的單行最佳化。",
+pts:["EntityState 五態：Added、Unchanged、Modified、Deleted、Detached。","追蹤查詢會做身分解析（Identity Resolution）：同一主鍵永遠回傳同一物件實例。","AsNoTracking：不追蹤、不用快照，唯讀清單查詢必加；但改了屬性 SaveChanges 不會生效。","AsNoTrackingWithIdentityResolution：不追蹤但保留身分解析，Include 集合時避免重複物件。","手動控制：db.Entry(entity).State = EntityState.Modified 可強制標記（離線更新情境）。"],
+code:"// 唯讀清單：關掉追蹤，快又省記憶體\nvar list = await db.GuaranteeCases\n    .AsNoTracking()\n    .Where(c => c.Status == \"核准\")\n    .ToListAsync();\n\n// 要修改：保持追蹤，改完直接存\nvar one = await db.GuaranteeCases.FindAsync(1);\none!.Amount = 900;\nawait db.SaveChangesAsync(); // 自動產生 UPDATE",
+mn:"追蹤像監視器，唯讀就關掉",mnSub:"要改的才盯，只看的不盯",
+mind:["五種狀態","原始快照","AsNoTracking","身分解析"],
+exam:"考點：EntityState 列舉、AsNoTracking 適用時機、追蹤的成本。",
+iv:"「AsNoTracking 後改屬性為什麼沒存進去？」答：沒被追蹤，SaveChanges 不知道有變更。"},
+{n:12,t:"交易與並發控制：全有全無、防覆蓋",en:"Transactions & Concurrency",lv:"進階",hook:"SaveChanges 本身就是一個交易：多筆變更全成功或全回滾。需要跨多次 SaveChanges 的原子操作時，手動開交易。並發控制則防「兩人同時改同一筆、後存的覆蓋先存的」，靠 RowVersion 版本欄位把關。",
+pts:["預設交易：單次 SaveChanges 內所有 INSERT/UPDATE/DELETE 原子執行。","手動交易：await db.Database.BeginTransactionAsync()，Commit 或 Rollback；注意交易中不要混用不同 DbContext。","樂觀並發：加 [Timestamp] byte[] RowVersion 欄位，UPDATE 時檢查版本，衝突丟 DbUpdateConcurrencyException。","悲觀鎖定 EF Core 無內建，靠原生 SQL 的 UPDLOCK 等提示，少用。","衝突處理策略：提示使用者重讀、合併、或以資料庫為準——業務決定，不是技術決定。"],
+code:"public class GuaranteeCase\n{\n    public int Id { get; set; }\n    [Timestamp]\n    public byte[] RowVersion { get; set; } = null!;\n}\n\ntry { await db.SaveChangesAsync(); }\ncatch (DbUpdateConcurrencyException)\n{\n    // 版本已被別人改過：提示重讀後再編輯\n}",
+mn:"交易全有全無，版本防覆蓋",mnSub:"原子性靠交易，一致性靠版本",
+mind:["SaveChanges 原子","手動交易","RowVersion","衝突例外"],
+exam:"考點：樂觀 vs 悲觀並發、RowVersion 機制、DbUpdateConcurrencyException。",
+iv:"「兩位承辦同時核准同一案件？」答：RowVersion 樂觀並發＋衝突提示流程（實作台 6 可演練）。"},
+{n:13,t:"效能最佳化：只拿要的、只查要的頁",en:"Performance Tuning",lv:"進階",hook:"EF Core 慢，通常不是 EF Core 的錯，是查詢寫法。四大招：唯讀加 AsNoTracking、投影只抓欄位、分頁只拿一頁、索引配合查詢條件。進階還有批次更新 ExecuteUpdate、編譯查詢、連線池化。",
+pts:["投影 Select 到 DTO：欄位少、不用追蹤，列表頁效能立竿見影。","分頁 Skip/Take＋總筆數 CountAsync；深分頁改 Keyset Pagination（用上次最後 Id 當游標）。","索引：常查條件欄位建 HasIndex；複合索引注意欄位順序。","批次操作：ExecuteUpdateAsync／ExecuteDeleteAsync 直接產生 UPDATE/DELETE，不先載入實體。","診斷工具：ToQueryString() 看產生的 SQL、開啟敏感資料日誌（僅開發環境）、SQL Server 執行計畫。"],
+code:"// 列表頁黃金組合：唯讀＋投影＋分頁\nvar page = await db.GuaranteeCases\n    .AsNoTracking()\n    .Where(c => c.Status == \"核准\")\n    .OrderByDescending(c => c.Id)\n    .Skip((pageNo - 1) * 20).Take(20)\n    .Select(c => new CaseDto(c.Id, c.Applicant, c.Amount))\n    .ToListAsync();\n\n// 批次更新：不載入、直接 UPDATE\nawait db.GuaranteeCases\n    .Where(c => c.Status == \"逾期\")\n    .ExecuteUpdateAsync(s => s.SetProperty(c => c.Status, \"催收中\"));",
+mn:"只拿要的欄、只查要的頁",mnSub:"效能四招：唯讀、投影、分頁、索引",
+mind:["AsNoTracking","Select 投影","分頁","索引","ExecuteUpdate"],
+exam:"考點：N+1、投影、分頁、批次更新 API、ToQueryString 診斷。",
+iv:"「EF Core 查詢慢你怎麼處理？」答：先看 SQL 與執行計畫，再依四招逐項檢查。"},
+{n:14,t:"原生 SQL 與參數化：逃生門也要上鎖",en:"Raw SQL & Parameterization",lv:"進階",hook:"LINQ 表達不了的複雜查詢（視窗函數、CTE、特定資料庫功能），可用 FromSqlRaw／FromSqlInterpolated 寫原生 SQL。但字串拼接使用者輸入就是 SQL Injection 地雷——參數化是鐵律。",
+pts:["FromSqlInterpolated：插值自動轉參數，安全；FromSqlRaw 要自己傳參數物件。","原生 SQL 查詢結果仍可接 LINQ 組合（Where、OrderBy），EF Core 包成子查詢。","ExecuteSqlInterpolatedAsync：執行 UPDATE/DELETE/預存程序，回傳影響筆數。","查非實體形狀（報表 DTO）可用 Database.SqlQuery<T>（EF Core 7+）。","鐵律：永遠不要用字串拼接組 SQL；參數化同時防注入又利於執行計畫快取。"],
+code:"var status = userInput; // 使用者輸入\n\n// 安全：插值自動參數化\nvar cases = await db.GuaranteeCases\n    .FromSqlInterpolated(\n        $\"SELECT * FROM GuaranteeCases WHERE Status = {status}\")\n    .ToListAsync();\n\n// 危險：字串拼接＝SQL Injection\n// $\"... WHERE Status = '{status}'\"  ← 絕對不要",
+mn:"原生 SQL 要參數，拼接是地雷",mnSub:"逃生門可以用，鎖一定要上",
+mind:["FromSqlInterpolated","參數化","防 SQL Injection","預存程序"],
+exam:"考點：SQL Injection 防範、參數化原理、FromSql 與 LINQ 組合。",
+iv:"「什麼時候寫原生 SQL？」答：LINQ 表達不了或效能熱點，且一律參數化。"},
+{n:15,t:"進階功能：轉換、影子、過濾器",en:"Advanced Features",lv:"進階",hook:"真實專案會遇到的進階需求 EF Core 都有對應功能：列舉存字串（值轉換）、稽核欄位不進實體（影子屬性）、軟刪除自動過濾（全域查詢過濾器）、攔截 SQL 做稽核（Interceptor）、Blazor 場景的 Context 工廠。",
+pts:["Value Converter：enum 存成字串、加密欄位、DateTime 時區轉換，HasConversion 設定。","Shadow Property：只存在模型、不在實體類別的欄位，常用於 CreatedAt／UpdatedAt 稽核。","Global Query Filter：HasQueryFilter(c => !c.IsDeleted)，所有查詢自動排除軟刪除資料；IgnoreQueryFilters 可暫時解除。","Interceptor：攔截指令執行，做 SQL 稽核日誌、慢查詢告警、自動填稽核欄位。","IDbContextFactory：Blazor Server／背景服務等長生命週期場景，隨用隨建 Context。","Scaffolding：dotnet ef dbcontext scaffold 從現有資料庫反向產生實體與 Context（Database First）。"],
+code:"// 軟刪除全域過濾：查詢自動排除已刪資料\nmodelBuilder.Entity<GuaranteeCase>()\n    .HasQueryFilter(c => !c.IsDeleted);\n\n// 列舉存字串，資料庫看得懂\nmodelBuilder.Entity<GuaranteeCase>()\n    .Property(c => c.Status)\n    .HasConversion<string>();\n\n// 影子屬性：稽核欄位不進實體\nmodelBuilder.Entity<GuaranteeCase>()\n    .Property<DateTime>(\"UpdatedAt\");",
+mn:"轉換、影子、過濾器，進階三寶",mnSub:"轉影過，三字記進階",
+mind:["Value Converter","影子屬性","軟刪除過濾","Interceptor","Context 工廠"],
+exam:"考點：軟刪除實作、值轉換用途、Database First vs Code First。",
+iv:"「軟刪除怎麼做？」答：IsDeleted 旗標＋全域查詢過濾器＋刪除改更新。"},
+{n:16,t:"測試與架構定位：放基礎層",en:"Testing & Architecture",lv:"實務",hook:"EF Core 在 Clean Architecture 裡屬於 Infrastructure（基礎設施）層：核心層定義介面，EF Core 實作它。測試時 InMemory Provider 行為與真資料庫有差異（不支援交易、SQL 翻譯差異），嚴謹做法用 SQLite 記憶體模式或 Testcontainers 跑真資料庫。",
+pts:["架構定位：Domain/Application 層不參考 EF Core，透過介面（IApplicationDbContext 或 Repository）隔離。","Repository 爭議：DbContext 已是 Unit of Work＋Repository，再包一層的價值在隔離與測試，要能講出取捨。","InMemory Provider：快但不忠實，關聯與交易行為不同，適合簡單單元測試。","SQLite In-Memory：真 SQL 引擎，行為接近正式環境；連線要保持開啟資料才不消失。","Testcontainers：測試時起真 SQL Server/PostgreSQL 容器，最忠實但最慢，適合整合測試。","面試作品講法：用 Clean Architecture 骨架＋EF Core 做保證案件資料層，展示遷移、關聯、並發處理。"],
+code:"// 核心層定義介面（不參考 EF Core）\npublic interface IApplicationDbContext\n{\n    DbSet<GuaranteeCase> GuaranteeCases { get; }\n    Task<int> SaveChangesAsync(CancellationToken ct);\n}\n\n// 基礎層實作\npublic class AppDbContext : DbContext, IApplicationDbContext { }\n\n// 測試：SQLite 記憶體模式（真 SQL 引擎）\noptions.UseSqlite(\"DataSource=:memory:\");",
+mn:"放基礎層，不污染核心",mnSub:"核心定介面，EF 做實作",
+mind:["Clean Architecture","介面隔離","SQLite 測試","Testcontainers"],
+exam:"考點：分層架構中資料存取位置、InMemory Provider 限制。",
+iv:"「EF Core 放在哪一層？」答：Infrastructure，核心層只依賴介面，換 ORM 不動業務邏輯。"}
+];
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+var modList=document.getElementById("modList");
+function renderModules(filter){
+  var html="",shown=0;
+  MODULES.forEach(function(m){
+    var hay=(m.t+m.en+m.hook+m.pts.join("")+m.mn).toLowerCase();
+    if(filter && hay.indexOf(filter.toLowerCase())===-1) return;
+    shown++;
+    html+='<article class="mod" id="mod-'+m.n+'"><div class="mod-head"><div class="mod-num">'+m.n+'</div><div>'
+      +'<h3>'+m.t+'</h3><div class="en">'+m.en+' · '+m.lv+'</div></div></div>'
+      +'<p class="hook">'+m.hook+'</p><ul class="pts">'
+      +m.pts.map(function(p){return "<li>"+p+"</li>";}).join("")
+      +'</ul><pre><code>'+esc(m.code)+'</code></pre>'
+      +'<div class="mini-mm"><span class="c">'+m.t.split("：")[0]+'</span>'
+      +m.mind.map(function(b){return '<span class="arr">→</span><span class="b">'+b+'</span>';}).join("")
+      +'</div><p class="mnemonic">口訣：'+m.mn+'<small>'+m.mnSub+'</small></p>'
+      +'<div class="exam-box"><div><h4>筆試考點</h4><p style="margin:0">'+m.exam+'</p></div>'
+      +'<div><h4>面試問法</h4><p style="margin:0">'+m.iv+'</p></div></div></article>';
+  });
+  modList.innerHTML=html||'<div class="card">找不到符合的模組，換個關鍵字試試（例如：遷移、追蹤、效能）。</div>';
+  document.getElementById("modCount").textContent="顯示 "+shown+" / 16 章";
+}
+renderModules("");
+document.getElementById("modSearch").addEventListener("input",function(e){renderModules(e.target.value.trim());});
+
+/* ---------- shared sample data ---------- */
+var CASES=[
+ {id:1,applicant:"大同精密工業",bank:"第一銀行",amount:800,status:"核准"},
+ {id:2,applicant:"永豐食品",bank:"合作金庫",amount:350,status:"審核中"},
+ {id:3,applicant:"宏碁資訊服務",bank:"臺灣銀行",amount:1500,status:"核准"},
+ {id:4,applicant:"小港漁產加工",bank:"高雄銀行",amount:120,status:"退件"},
+ {id:5,applicant:"中科半導體材料",bank:"兆豐銀行",amount:2000,status:"核准"},
+ {id:6,applicant:"花蓮觀光旅宿",bank:"花蓮二信",amount:260,status:"核准"},
+ {id:7,applicant:"桃園物流倉儲",bank:"玉山銀行",amount:950,status:"審核中"},
+ {id:8,applicant:"台南紡織",bank:"彰化銀行",amount:620,status:"核准"}
+];
+
+/* ---------- demo 1 LINQ translator ---------- */
+function lqUpdate(){
+  var w=document.getElementById("lqWhere").checked,
+      a=document.getElementById("lqAmount").checked,
+      o=document.getElementById("lqOrder").checked,
+      inc=document.getElementById("lqInclude").checked,
+      nt=document.getElementById("lqNoTrack").checked,
+      take=parseInt(document.getElementById("lqTake").value,10);
+  var cs="var cases = await db.GuaranteeCases\n", sql="SELECT [g].[Id], [g].[Applicant], [g].[Amount], [g].[Status]";
+  if(inc){cs+="    .Include(c => c.Bank)\n"; sql+=", [b].[Name] AS [BankName]";}
+  if(nt) cs+="    .AsNoTracking()\n";
+  var wheres=[];
+  if(w){cs+='    .Where(c => c.Status == "核准")\n'; wheres.push("[g].[Status] = N'核准'");}
+  if(a){cs+="    .Where(c => c.Amount >= 100)\n"; wheres.push("[g].[Amount] >= 100");}
+  if(o) cs+="    .OrderByDescending(c => c.Amount)\n";
+  if(take>0) cs+="    .Take("+take+")\n";
+  cs+="    .ToListAsync();";
+  sql+="\nFROM [GuaranteeCases] AS [g]";
+  if(inc) sql+="\nLEFT JOIN [Banks] AS [b] ON [g].[BankId] = [b].[Id]";
+  if(wheres.length) sql+="\nWHERE "+wheres.join(" AND ");
+  if(o) sql+="\nORDER BY [g].[Amount] DESC";
+  if(take>0) sql=(o?sql:"\nORDER BY (SELECT 1)")+"\nOFFSET 0 ROWS FETCH NEXT "+take+" ROWS ONLY";
+  if(nt) sql+="\n-- AsNoTracking：不進變更追蹤器，唯讀快查";
+  document.getElementById("lqCsharp").textContent=cs;
+  document.getElementById("lqSql").textContent=sql;
+  var rows=CASES.filter(function(c){return (!w||c.status==="核准")&&(!a||c.amount>=100);});
+  if(o) rows=rows.slice().sort(function(x,y){return y.amount-x.amount;});
+  if(take>0) rows=rows.slice(0,take);
+  var h="<table><tr><th>Id</th><th>申請人</th><th>金額（萬）</th><th>狀態</th>"+(inc?"<th>銀行（Include 載入）</th>":"")+"</tr>";
+  rows.forEach(function(c){h+="<tr><td>"+c.id+"</td><td>"+c.applicant+"</td><td>"+c.amount+"</td><td>"+c.status+"</td>"+(inc?"<td>"+c.bank+"</td>":"")+"</tr>";});
+  h+="</table><p>回傳 <strong>"+rows.length+"</strong> 筆。注意：SQL 在 ToListAsync() 呼叫時才送出，這就是延遲執行。</p>";
+  document.getElementById("lqResult").innerHTML=h;
+}
+["lqWhere","lqAmount","lqOrder","lqInclude","lqNoTrack","lqTake"].forEach(function(id){
+  document.getElementById(id).addEventListener("change",lqUpdate);
+});
+lqUpdate();
+
+/* ---------- demo 2 CRUD tracker ---------- */
+var crudData=[], crudNextId=1;
+function crudResetData(){
+  crudData=CASES.slice(0,4).map(function(c){return {id:c.id,applicant:c.applicant,amount:c.amount,status:c.status,state:"Unchanged",origAmount:c.amount};});
+  crudNextId=5;
+}
+function crudLog(msg){document.getElementById("crudLog").textContent=msg;}
+function crudRender(){
+  var h="<table><tr><th>Id</th><th>申請人</th><th>金額（萬，可直接改）</th><th>狀態</th><th>EntityState</th><th>操作</th></tr>";
+  crudData.forEach(function(c,i){
+    h+='<tr class="'+(c.state==="Deleted"?"deleted":"")+'"><td>'+(c.id||"（未回填）")+"</td><td>"+esc(c.applicant)+"</td>"
+      +'<td><input type="number" value="'+c.amount+'" data-i="'+i+'" class="crud-amt" style="width:110px" aria-label="金額"></td>'
+      +"<td>"+c.status+'</td><td><span class="state-tag st-'+c.state+'">'+c.state+"</span></td>"
+      +'<td><button class="btn ghost crud-del" data-i="'+i+'" style="padding:6px 12px">刪除登記</button></td></tr>';
+  });
+  h+="</table>";
+  document.getElementById("crudTable").innerHTML=h;
+  document.querySelectorAll(".crud-amt").forEach(function(inp){
+    inp.addEventListener("change",function(){
+      var c=crudData[parseInt(inp.getAttribute("data-i"),10)];
+      c.amount=parseInt(inp.value,10)||0;
+      if(c.state==="Unchanged") c.state=(c.amount!==c.origAmount)?"Modified":"Unchanged";
+      crudLog("變更追蹤器偵測到 Id="+(c.id||"新")+" 金額變更 → 狀態 "+c.state+"。尚未落盤，按 SaveChanges() 才產生 SQL。");
+      crudRender();
+    });
+  });
+  document.querySelectorAll(".crud-del").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var c=crudData[parseInt(btn.getAttribute("data-i"),10)];
+      if(c.state==="Added"){crudData.splice(crudData.indexOf(c),1);crudLog("新增登記被取消：物件直接脫離追蹤（Detached），不產生 SQL。");}
+      else{c.state="Deleted";crudLog("Remove() 登記完成：Id="+c.id+" 狀態 Deleted，SaveChanges 時產生 DELETE。");}
+      crudRender();
+    });
+  });
+}
+document.getElementById("crudAdd").addEventListener("click",function(){
+  var name=document.getElementById("crudName").value.trim()||"新申請企業";
+  var amt=parseInt(document.getElementById("crudAmount").value,10)||500;
+  crudData.push({id:0,applicant:name,amount:amt,status:"審核中",state:"Added",origAmount:amt});
+  crudLog("Add() 登記完成：「"+name+"」狀態 Added，主鍵尚未回填。按 SaveChanges() 產生 INSERT。");
+  crudRender();
+});
+document.getElementById("crudSave").addEventListener("click",function(){
+  var lines=[],affected=0;
+  crudData.forEach(function(c){
+    if(c.state==="Added"){c.id=crudNextId++;lines.push("INSERT INTO [GuaranteeCases] ([Applicant],[Amount],[Status]) VALUES (N'"+c.applicant+"', "+c.amount+", N'"+c.status+"'); -- 主鍵回填 Id="+c.id);affected++;}
+    else if(c.state==="Modified"){lines.push("UPDATE [GuaranteeCases] SET [Amount] = "+c.amount+" WHERE [Id] = "+c.id+";");affected++;}
+    else if(c.state==="Deleted"){lines.push("DELETE FROM [GuaranteeCases] WHERE [Id] = "+c.id+";");affected++;}
+  });
+  crudData=crudData.filter(function(c){return c.state!=="Deleted";});
+  crudData.forEach(function(c){c.state="Unchanged";c.origAmount=c.amount;});
+  crudLog(lines.length?("SaveChanges() 在同一交易內執行 "+affected+" 筆：\n"+lines.join("\n")+"\n→ 全部成功提交，所有實體回到 Unchanged。")
+    :"沒有待提交的變更：SaveChanges() 不產生任何 SQL。先新增、修改或刪除登記。");
+  crudRender();
+});
+document.getElementById("crudReset").addEventListener("click",function(){crudResetData();crudLog("已重設：4 筆案件，全部 Unchanged。");crudRender();});
+crudResetData();crudRender();
+
+/* ---------- demo 3 migrations ---------- */
+var MIGS=[
+ {name:"（尚未建立）",desc:"模型已寫好 GuaranteeCase 實體，但資料庫還是空的。第一步：產生初始遷移。",
+  cmd:"dotnet ef migrations add Init",up:"（尚無遷移）"},
+ {name:"Init",desc:"Init 遷移建立 GuaranteeCases 表。database update 套用後，歷史表記下第一筆。",
+  cmd:"dotnet ef database update",
+  up:"migrationBuilder.CreateTable(\n  name: \"GuaranteeCases\",\n  columns: table => new {\n    Id = table.Column<int>(nullable: false)\n      .Annotation(\"SqlServer:Identity\", \"1, 1\"),\n    Applicant = table.Column<string>(maxLength: 50),\n    Amount = table.Column<decimal>(precision: 18, scale: 2),\n    Status = table.Column<string>()\n  });"},
+ {name:"AddBankRelation",desc:"模型新增 Bank 實體與 BankId 外鍵，產生第二支遷移：建 Banks 表＋加外鍵欄位與索引。",
+  cmd:"dotnet ef migrations add AddBankRelation\ndotnet ef database update",
+  up:"migrationBuilder.CreateTable(name: \"Banks\", ...);\nmigrationBuilder.AddColumn<int>(\n  name: \"BankId\", table: \"GuaranteeCases\",\n  nullable: false, defaultValue: 0);\nmigrationBuilder.AddForeignKey(\n  name: \"FK_GuaranteeCases_Banks_BankId\",\n  column: \"BankId\", principalTable: \"Banks\",\n  onDelete: ReferentialAction.Restrict);"},
+ {name:"AddRowVersion",desc:"為並發控制加 RowVersion 欄位（第 12 章）。每支遷移都可 Down 退版。",
+  cmd:"dotnet ef migrations add AddRowVersion\ndotnet ef database update",
+  up:"migrationBuilder.AddColumn<byte[]>(\n  name: \"RowVersion\", table: \"GuaranteeCases\",\n  rowVersion: true, nullable: false);"}
+];
+var migStep=0;
+function migRender(){
+  var m=MIGS[migStep];
+  document.getElementById("migStepLabel").textContent="步驟 "+migStep+" / "+(MIGS.length-1)+"："+m.name;
+  document.getElementById("migDesc").textContent=m.desc;
+  document.getElementById("migCmd").textContent=m.cmd;
+  document.getElementById("migUp").textContent=m.up;
+  var h="<table><tr><th>MigrationId</th><th>已套用</th></tr>";
+  MIGS.slice(1).forEach(function(x,i){
+    h+="<tr><td>2026122"+(i+1)+"000000_"+x.name+"</td><td>"+(migStep>=i+1?"✔ 已套用":"— 未套用")+"</td></tr>";
+  });
+  h+="</table>";
+  document.getElementById("migHist").innerHTML=h;
+  document.getElementById("migPrev").disabled=migStep===0;
+  document.getElementById("migNext").disabled=migStep===MIGS.length-1;
+}
+document.getElementById("migPrev").addEventListener("click",function(){if(migStep>0){migStep--;migRender();}});
+document.getElementById("migNext").addEventListener("click",function(){if(migStep<MIGS.length-1){migStep++;migRender();}});
+migRender();
+
+/* ---------- demo 4 N+1 ---------- */
+function n1Update(){
+  var n=parseInt(document.getElementById("n1Count").value,10);
+  var inc=document.getElementById("n1Include").checked;
+  document.getElementById("n1CountLabel").textContent=n;
+  var bad=n+1, good=1;
+  document.getElementById("n1BarBad").style.width="100%";
+  document.getElementById("n1BarGood").style.width=Math.max(2,good/bad*100)+"%";
+  document.getElementById("n1BadNum").textContent=bad+" 次查詢";
+  document.getElementById("n1GoodNum").textContent=good+" 次查詢";
+  document.getElementById("n1Verdict").innerHTML=inc
+    ?"已啟用 <code>Include(c =&gt; c.Bank)</code>：<strong>1 次 JOIN 查詢</strong>拿齊 "+n+" 筆案件與銀行名稱。口訣：Include 一次載，迴圈查是 N+1。"
+    :"目前是逐筆查詢：先查 "+n+" 筆案件（1 次），迴圈裡每筆再查銀行（"+n+" 次），共 <strong>"+bad+" 次</strong>。勾選上方 Include 看差距。";
+}
+document.getElementById("n1Count").addEventListener("input",n1Update);
+document.getElementById("n1Include").addEventListener("change",n1Update);
+n1Update();
+
+/* ---------- demo 5 ER explorer ---------- */
+var ENTITIES={
+ "GuaranteeCase 保證案件":{pk:"Id (int, Identity)",fields:"Applicant、Amount decimal(18,2)、Status、IsDeleted、RowVersion",fk:"BankId → Banks.Id；ApplicantId → Applicants.Id",nav:"Bank（多對一）、Applicant（多對一）、Guarantors（多對多）、Repayments（一對多）",note:"核心實體。刪除行為 Restrict，軟刪除＋全域過濾器。"},
+ "Bank 承貸銀行":{pk:"Id (int, Identity)",fields:"Name、Code（唯一索引）",fk:"無",nav:"Cases（一對多）",note:"父表。Code 建唯一索引防重複建檔。"},
+ "Applicant 申請人":{pk:"Id (int, Identity)",fields:"Name、TaxId 統編（唯一索引）、Industry",fk:"無",nav:"Cases（一對多）",note:"同一申請人可有多筆保證案件。"},
+ "Guarantor 保證人":{pk:"Id (int, Identity)",fields:"Name、IdNumber（加密轉換）",fk:"無（多對多中介表 GuaranteeCaseGuarantor）",nav:"Cases（多對多）",note:"EF Core 自動產生中介表；需加擔保比例欄位時改手動中介實體。"},
+ "Repayment 還款紀錄":{pk:"Id (int, Identity)",fields:"PaidAt、Principal、Interest",fk:"GuaranteeCaseId → GuaranteeCases.Id",nav:"GuaranteeCase（多對一）",note:"子表。案件刪除時 Restrict，保留還款歷史。"}
+};
+var erBtns=document.getElementById("erBtns");
+Object.keys(ENTITIES).forEach(function(k){
+  var b=document.createElement("button");b.className="btn ghost";b.textContent=k;
+  b.addEventListener("click",function(){
+    var e=ENTITIES[k];
+    document.getElementById("erDetail").innerHTML="<table>"
+      +"<tr><th style='width:150px'>實體</th><td><strong>"+k+"</strong></td></tr>"
+      +"<tr><th>主鍵</th><td>"+e.pk+"</td></tr>"
+      +"<tr><th>欄位</th><td>"+e.fields+"</td></tr>"
+      +"<tr><th>外鍵</th><td>"+e.fk+"</td></tr>"
+      +"<tr><th>導覽屬性</th><td>"+e.nav+"</td></tr>"
+      +"<tr><th>設計重點</th><td>"+e.note+"</td></tr></table>";
+  });
+  erBtns.appendChild(b);
+});
+erBtns.querySelector("button").click();
+
+/* ---------- demo 6 concurrency ---------- */
+var conc={dbAmt:480,dbVer:1,verA:1,verB:1};
+function concRender(){
+  document.getElementById("concVerA").textContent="v"+conc.verA;
+  document.getElementById("concVerB").textContent="v"+conc.verB;
+  document.getElementById("concDbAmt").textContent=conc.dbAmt;
+  document.getElementById("concDbVer").textContent="v"+conc.dbVer;
+}
+function concSave(who){
+  var ver=who==="A"?conc.verA:conc.verB;
+  var amt=parseInt(document.getElementById(who==="A"?"concAmtA":"concAmtB").value,10)||0;
+  var log=document.getElementById("concLog");
+  if(ver!==conc.dbVer){
+    log.textContent="DbUpdateConcurrencyException！\n承辦 "+who+" 用舊版本 v"+ver+" 存檔，但資料庫已是 v"+conc.dbVer+"（金額 "+conc.dbAmt+" 萬）。\nEF Core 的 UPDATE ... WHERE Id=1 AND RowVersion=v"+ver+" 影響 0 列 → 擋下覆蓋。\n處理：按「B 重新讀取」取得最新版本後再編輯。";
+    return;
+  }
+  conc.dbAmt=amt;conc.dbVer++;
+  if(who==="A")conc.verA=conc.dbVer;else conc.verB=conc.dbVer;
+  log.textContent="承辦 "+who+" 存檔成功：金額 "+amt+" 萬，RowVersion 升為 v"+conc.dbVer+"。\n另一位手上的版本已過期，再存檔會被擋下——這就是樂觀並發。";
+  concRender();
+}
+document.getElementById("concSaveA").addEventListener("click",function(){concSave("A");});
+document.getElementById("concSaveB").addEventListener("click",function(){concSave("B");});
+document.getElementById("concReload").addEventListener("click",function(){
+  conc.verB=conc.dbVer;
+  document.getElementById("concAmtB").value=conc.dbAmt;
+  document.getElementById("concLog").textContent="承辦 B 重新讀取：取得最新金額 "+conc.dbAmt+" 萬、版本 v"+conc.dbVer+"，現在可以安全編輯存檔。";
+  concRender();
+});
+document.getElementById("concReset").addEventListener("click",function(){
+  conc={dbAmt:480,dbVer:1,verA:1,verB:1};
+  document.getElementById("concAmtA").value=500;document.getElementById("concAmtB").value=450;
+  document.getElementById("concLog").textContent="已重設：兩人同時讀到 v1。先按「A 存檔」，再按「B 存檔」。";
+  concRender();
+});
+concRender();
+
+/* ---------- quiz ---------- */
+var QUIZ=[
+ {q:"EF Core 中，DbContext 的兩個核心角色是？",opts:["工作單元（Unit of Work）與連線管理","快取與訊息佇列","驗證與授權","排程與寄信"],a:0,ex:"DbContext 追蹤變更、SaveChanges 一次提交（工作單元），同時管理資料庫連線生命週期。"},
+ {q:"AddDbContext 預設註冊的生命週期是？",opts:["Singleton","Scoped","Transient","Static"],a:1,ex:"預設 Scoped：每個 HTTP 請求一個實例。DbContext 非執行緒安全，不可全域共用。"},
+ {q:"下列哪個屬性名稱會被慣例自動認作主鍵？",opts:["Code","Name","Id","CreatedAt"],a:2,ex:"Id 或「類別名+Id」是主鍵慣例，整數主鍵預設 Identity 自動遞增。"},
+ {q:"LINQ 查詢在什麼時候才真的送到資料庫執行？",opts:["寫下 Where 的時候","呼叫 ToListAsync 等物化方法時","程式啟動時","SaveChanges 時"],a:1,ex:"延遲執行：Where/OrderBy 只是組裝查詢，物化方法呼叫才翻譯 SQL 送出。"},
+ {q:"唯讀清單查詢最該加的方法是？",opts:["Include","AsNoTracking","Attach","Entry"],a:1,ex:"AsNoTracking 關閉變更追蹤，省記憶體與比對成本，是性價比最高的單行最佳化。"},
+ {q:"N+1 查詢問題的成因與解法是？",opts:["索引太多；刪索引","迴圈逐筆查關聯資料；用 Include 一次載入","交易太長；縮短交易","欄位太多；刪欄位"],a:1,ex:"1 次查主表＋N 次逐筆查關聯。Include 用 JOIN 一次拿齊。"},
+ {q:"SaveChanges 的交易特性是？",opts:["每筆各自提交","全部變更同一交易，全成功或全回滾","不保證原子性","只保證讀取一致"],a:1,ex:"單次 SaveChanges 內所有 INSERT/UPDATE/DELETE 原子執行。"},
+ {q:"產生遷移的指令是？",opts:["dotnet ef database update","dotnet ef migrations add 名稱","dotnet ef dbcontext scaffold","dotnet build"],a:1,ex:"migrations add 依模型差異產生遷移；database update 才是套用到資料庫。"},
+ {q:"已套用的遷移記錄在哪裡？",opts:["appsettings.json","__EFMigrationsHistory 表","Program.cs","NuGet 快取"],a:1,ex:"EF Core 在資料庫建 __EFMigrationsHistory 表記錄每支已套用遷移。"},
+ {q:"樂觀並發控制靠什麼欄位把關？",opts:["CreatedAt","RowVersion（[Timestamp]）","IsDeleted","SortOrder"],a:1,ex:"UPDATE 時比對 RowVersion，版本不符影響 0 列，丟 DbUpdateConcurrencyException。"},
+ {q:"防 SQL Injection 的鐵律是？",opts:["限制輸入長度","參數化查詢，永不字串拼接 SQL","把 SQL 寫在預存程序就沒事","前端驗證即可"],a:1,ex:"參數化讓輸入永遠是資料不是指令。FromSqlInterpolated 插值會自動參數化。"},
+ {q:"Fluent API 相對 Data Annotations 的優勢是？",opts:["比較短","功能最完整且實體保持乾淨","不用寫程式","執行比較快"],a:1,ex:"複合鍵、索引、刪除行為只能用 Fluent API，且設定集中、實體不被標籤污染。"},
+ {q:"金額 decimal 欄位建議設定？",opts:["HasMaxLength(10)","HasPrecision(18, 2)","IsUnicode(false)","HasDefaultValue(0)"],a:1,ex:"HasPrecision(18,2) 明確定義總位數與小數位，避免金額被截斷。"},
+ {q:"軟刪除的標準實作組合是？",opts:["真的 DELETE＋備份","IsDeleted 旗標＋全域查詢過濾器 HasQueryFilter","改表名","加觸發程序"],a:1,ex:"刪除改更新旗標，全域過濾器讓所有查詢自動排除已刪資料。"},
+ {q:"Include 多個集合造成資料膨脹，解法是？",opts:["AsSplitQuery 拆分查詢","加大記憶體","改用 Lazy Loading","刪掉 Include"],a:0,ex:"多集合 JOIN 產生笛卡兒積，AsSplitQuery 拆成多次查詢換取傳輸量。"},
+ {q:"批次更新大量資料、不想先載入實體，用？",opts:["AddRange","ExecuteUpdateAsync","FindAsync","Attach"],a:1,ex:"ExecuteUpdateAsync 直接產生 UPDATE 語句，不載入、不追蹤。"},
+ {q:"InMemory Provider 做測試的主要限制是？",opts:["太慢","行為與真資料庫不同（交易、SQL 翻譯）","不能查資料","要付費"],a:1,ex:"InMemory 不忠實模擬關聯式行為；嚴謹測試用 SQLite 記憶體或 Testcontainers。"},
+ {q:"Clean Architecture 中 EF Core 應放在哪一層？",opts:["Domain 核心層","Infrastructure 基礎設施層","UI 呈現層","每一層都放"],a:1,ex:"核心層定義介面，EF Core 在基礎層實作，業務邏輯不依賴 ORM。"}
+];
+var quizState=QUIZ.map(function(){return -1;});
+function quizRender(){
+  var h="",score=0;
+  QUIZ.forEach(function(item,qi){
+    if(quizState[qi]===item.a)score++;
+    h+='<div class="card"><p style="margin-top:0"><strong>第 '+(qi+1)+' 題.</strong> '+item.q+"</p>";
+    item.opts.forEach(function(opt,oi){
+      var cls="q-opt";
+      if(quizState[qi]>=0){if(oi===item.a)cls+=" right";else if(oi===quizState[qi])cls+=" wrong";}
+      h+='<button class="'+cls+'" data-q="'+qi+'" data-o="'+oi+'">'+String.fromCharCode(65+oi)+". "+opt+"</button>";
+    });
+    h+='<div class="q-explain'+(quizState[qi]>=0?" show":"")+'">'+(quizState[qi]===item.a?"✔ 答對了。":"✘ 再想想。")+" "+item.ex+"</div></div>";
+  });
+  document.getElementById("quizList").innerHTML=h;
+  document.getElementById("quizScore").textContent=score+" / "+QUIZ.length;
+  document.querySelectorAll(".q-opt").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      quizState[parseInt(btn.getAttribute("data-q"),10)]=parseInt(btn.getAttribute("data-o"),10);
+      quizRender();
+    });
+  });
+}
+document.getElementById("quizReset").addEventListener("click",function(){quizState=QUIZ.map(function(){return -1;});quizRender();});
+quizRender();
+
+/* ---------- flashcards ---------- */
+var FLASH=[
+ ["ORM 是什麼？","物件與表格之間的翻譯官：寫 C# 物件與 LINQ，自動翻譯成 SQL。口訣：寫物件、存資料，翻譯交給它。"],
+ ["DbContext 雙角色？","工作單元（追蹤變更、SaveChanges 提交）＋連線管理。口訣：Context 是總管，DbSet 是抽屜。"],
+ ["Provider 是什麼？","接上各家資料庫的插頭套件：SqlServer、Npgsql、Pomelo、SQLite。口訣：一庫一包。"],
+ ["主鍵慣例？","Id 或「類別名+Id」，整數預設 Identity 遞增。口訣：Id 是門牌，慣例先行。"],
+ ["Fluent vs 標籤？","標籤貼身上（簡單），Fluent 寫規格書（完整、實體乾淨）。大專案用 Fluent。"],
+ ["遷移三步？","改模型 → migrations add → database update。口訣：改模型、產遷移、更新庫。"],
+ ["延遲執行？","Where 只是組裝點餐單，ToListAsync 才上菜（送 SQL）。口訣：LINQ 點餐，ToList 上菜。"],
+ ["N+1 解法？","Include 一次 JOIN 載入關聯，別在迴圈逐筆查。口訣：Include 一次載，迴圈查是 N+1。"],
+ ["AsNoTracking 時機？","唯讀查詢必加：關監視器、省記憶體。但改屬性不會存檔。"],
+ ["並發控制？","RowVersion 樂觀並發，衝突丟 DbUpdateConcurrencyException。口訣：版本防覆蓋。"],
+ ["效能四招？","唯讀 AsNoTracking、投影 Select、分頁 Skip/Take、索引 HasIndex。口訣：只拿要的欄、只查要的頁。"],
+ ["軟刪除怎麼做？","IsDeleted 旗標＋HasQueryFilter 全域過濾。進階三寶：轉換、影子、過濾器。"]
+];
+document.getElementById("flashGrid").innerHTML=FLASH.map(function(f,i){
+  return '<button class="flash" aria-label="速記卡 '+(i+1)+'"><span class="flash-in">'
+    +'<span class="flash-face flash-front"><b>'+f[0]+'</b><span>點一下翻面看答案</span></span>'
+    +'<span class="flash-face flash-back">'+f[1]+'</span></span></button>';
+}).join("");
+document.querySelectorAll(".flash").forEach(function(card){
+  card.addEventListener("click",function(){card.classList.toggle("flipped");});
+});
+
+/* ---------- interview ---------- */
+var INTERVIEW=[
+ ["EF Core 和 Dapper 怎麼選？","先講結論：一般 CRUD 系統選 EF Core（開發速度、遷移、變更追蹤）；效能熱點或複雜 SQL 選 Dapper。實務常混用，同一專案兩者並存，依查詢特性分工。"],
+ ["DbContext 為什麼不能 Singleton？","它持有變更追蹤狀態且非執行緒安全，多請求共用會互相污染、記憶體膨脹。預設 Scoped 一請求一實例；Blazor/背景服務用 IDbContextFactory 隨用隨建。"],
+ ["查詢什麼時候真的執行？延遲執行有什麼坑？","物化方法（ToListAsync、FirstOrDefaultAsync、CountAsync）呼叫時才送 SQL。坑：迴圈重複列舉 IQueryable 造成多次查詢；回傳 IQueryable 到上層讓翻譯錯誤延到執行期。"],
+ ["N+1 是什麼？你怎麼發現與解決？","查主表 1 次＋迴圈逐筆查關聯 N 次。發現：看 EF Core SQL 日誌同型查詢重複。解決：Include 預載或投影查詢一次拿齊欄位。"],
+ ["AsNoTracking 什麼時候用、什麼時候不能用？","唯讀清單、報表查詢必用，省追蹤成本。需要修改後 SaveChanges 的實體不能用，否則變更不被偵測。"],
+ ["正式環境怎麼部署 Migrations？","產生冪等 SQL 腳本（--idempotent）交審核後執行，或啟動時 Database.Migrate() 並說明風險。遷移檔進版控，永不手改已套用遷移。"],
+ ["兩人同時編輯同一筆資料怎麼辦？","RowVersion 樂觀並發：UPDATE 比對版本，衝突丟 DbUpdateConcurrencyException，前端提示重讀合併。金融資料另加稽核欄位記錄異動者。"],
+ ["EF Core 查詢慢，你的排查順序？","先 ToQueryString 看產生的 SQL 與執行計畫，再查 N+1、是否投影、是否分頁、索引是否命中、是否誤用用戶端評估。最後才考慮原生 SQL 或 Dapper。"],
+ ["Repository Pattern 還需要嗎？","DbContext 已是 Unit of Work＋Repository。再包一層的價值是隔離與可測試性，代價是抽象成本。能講出取捨比選邊站重要；我傾向核心層定義介面、基礎層實作。"],
+ ["如何防止 SQL Injection？","一律參數化：LINQ 自動參數化，原生 SQL 用 FromSqlInterpolated，永不字串拼接使用者輸入。再加最小權限資料庫帳號做縱深防禦。"]
+];
+document.getElementById("interviewList").innerHTML=INTERVIEW.map(function(x,i){
+  return "<details><summary>Q"+(i+1)+"．"+x[0]+"</summary><p>"+x[1]+"</p></details>";
+}).join("");
+</script>
+</body>
+</html>
